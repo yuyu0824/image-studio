@@ -356,6 +356,50 @@
     line-height: 1.6;
   }
 
+  /* 设置页：左右两栏 + 折叠 */
+  .channel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .field-group-body { display: grid; gap: 12px; min-width: 0; }
+  .field-group.is-collapsed { padding-bottom: 14px; }
+  .field-group.is-collapsed .field-group-body { display: none; }
+  .collapse-btn {
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    margin-left: auto;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted-2);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all .2s ease;
+  }
+  .collapse-btn::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-right: 1.6px solid currentColor;
+    border-bottom: 1.6px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform .2s ease;
+  }
+  .collapse-btn:hover { background: rgba(0, 0, 0, .05); color: var(--ink); }
+  .is-collapsed > .card-header > .collapse-btn::before,
+  .is-collapsed > .field-group-head > .collapse-btn::before { transform: rotate(-45deg); }
+  .settings-card.is-collapsed { padding-bottom: 14px; }
+  .settings-card.is-collapsed .card-body { display: none; }
+
+  /* 创作页：尺寸标题行右侧的张数 */
+  .size-field-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .count-inline { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .count-input { width: 62px; height: 32px; padding: 0 8px; text-align: center; font-size: 13px; }
+  @media (max-width: 960px) {
+    .channel-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+
   .input, .select, .textarea {
     width: 100%;
     border: 1px solid var(--line-strong);
@@ -2949,7 +2993,13 @@
             </section>
 
             <section class="size-field">
-              <div class="field-label">尺寸 <span class="optional">本次生成</span></div>
+              <div class="size-field-head">
+                <div class="field-label">尺寸 <span class="optional">本次生成</span></div>
+                <label class="count-inline" for="createCount">
+                  <span class="count-inline-label">张数</span>
+                  <input id="createCount" class="input count-input" type="number" min="1" max="10" step="1" inputmode="numeric" value="1" aria-label="本次生成张数">
+                </label>
+              </div>
               <div id="createSizeChips" class="size-chips size-chips-compact" role="radiogroup" aria-label="本次生成尺寸"></div>
               <div id="createSizeCustom" class="size-custom" hidden>
                 <input id="createSizeWidth" class="input" type="number" min="64" max="8192" step="16" inputmode="numeric" aria-label="宽度">
@@ -3082,18 +3132,24 @@
     <div class="settings-shell">
       <nav class="settings-anchors" aria-label="设置分区">
         <button type="button" data-anchor="settings-connection">连接</button>
-        <button type="button" data-anchor="settings-defaults">默认值</button>
         <button type="button" data-anchor="settings-data">数据</button>
       </nav>
 
-      <section id="settings-connection" class="card settings-card">
-        <div class="card-header"><h2 class="card-title">连接</h2><span class="spacer"></span><p class="card-sub">生图与文本各自独立</p></div>
-        <div class="card-body">
-          <div class="field-group" data-channel="image">
+      <section id="settings-connection" class="card settings-card is-collapsible" data-collapse-key="settings-connection">
+        <div class="card-header">
+          <h2 class="card-title">连接</h2><span class="spacer"></span><p class="card-sub">生图与文本各自独立</p>
+          <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="settings-connection-body" aria-label="折叠连接" data-collapse-label="连接"></button>
+        </div>
+        <div class="card-body" id="settings-connection-body">
+          <div class="channel-grid">
+          <div class="field-group is-collapsible" data-channel="image" data-collapse-key="channel-image">
             <div class="field-group-head">
               <h3 class="field-group-title">A · 生图接口</h3>
               <span class="field-group-tag">只用于生成图片</span>
+              <span class="spacer"></span>
+              <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="channel-image-body" aria-label="折叠生图接口" data-collapse-label="生图接口"></button>
             </div>
+            <div class="field-group-body" id="channel-image-body">
             <div class="field">
               <label for="imageBaseUrl">Base URL</label>
               <input id="imageBaseUrl" class="input" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.openai.com/v1">
@@ -3119,13 +3175,17 @@
               <input id="imageModel" class="input model-manual-row" type="text" autocomplete="off" spellcheck="false" placeholder="例如 gpt-image-1 / dall-e-3 / 中转站模型名">
               <p class="hint">只请求本区块的 Base URL 和 Key；模型名会原样发送，下拉里没有时可直接手动输入。</p>
             </div>
+            </div>
           </div>
 
-          <div class="field-group" data-channel="text">
+          <div class="field-group is-collapsible" data-channel="text" data-collapse-key="channel-text">
             <div class="field-group-head">
               <h3 class="field-group-title">B · 文本接口</h3>
               <span class="field-group-tag">只用于翻译与 AI 编排</span>
+              <span class="spacer"></span>
+              <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="channel-text-body" aria-label="折叠文本接口" data-collapse-label="文本接口"></button>
             </div>
+            <div class="field-group-body" id="channel-text-body">
             <div class="field">
               <label for="textBaseUrl">Base URL</label>
               <input id="textBaseUrl" class="input" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.openai.com/v1">
@@ -3151,34 +3211,18 @@
               <input id="translateModel" class="input model-manual-row" type="text" autocomplete="off" spellcheck="false" placeholder="例如 gpt-4o-mini / deepseek-chat">
               <p class="hint">用于 <code>/v1/chat/completions</code>，负责翻译与 AI 编排；只请求本区块的 Base URL 和 Key。</p>
             </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="settings-defaults" class="card settings-card">
-        <div class="card-header"><h2 class="card-title">生成默认值</h2><span class="spacer"></span><p class="card-sub">每次生成自动带入</p></div>
-        <div class="card-body">
-          <div class="field">
-            <div class="field-label">默认尺寸</div>
-            <div id="settingsSizeChips" class="size-chips" role="radiogroup" aria-label="默认尺寸"></div>
-            <div id="settingsSizeCustom" class="size-custom" hidden>
-              <input id="settingsSizeWidth" class="input" type="number" min="64" max="8192" step="16" inputmode="numeric" aria-label="宽度">
-              <span class="size-times">×</span>
-              <input id="settingsSizeHeight" class="input" type="number" min="64" max="8192" step="16" inputmode="numeric" aria-label="高度">
-              <span class="size-unit">像素</span>
             </div>
-            <p class="hint">作为生图请求的 <code>size</code> 参数发送，格式为 <code>宽x高</code>；创作页可临时改。</p>
           </div>
-          <div class="field field-narrow">
-            <label for="count">张数</label>
-            <input id="count" class="input" type="number" min="1" max="10" step="1" inputmode="numeric">
           </div>
         </div>
       </section>
 
-      <section id="settings-data" class="card settings-card">
-        <div class="card-header"><h2 class="card-title">数据</h2><span class="spacer"></span><p class="card-sub">仅当前用户</p></div>
-        <div class="card-body">
+      <section id="settings-data" class="card settings-card is-collapsible" data-collapse-key="settings-data">
+        <div class="card-header">
+          <h2 class="card-title">数据</h2><span class="spacer"></span><p class="card-sub">仅当前用户</p>
+          <button class="collapse-btn" type="button" aria-expanded="true" aria-controls="settings-data-body" aria-label="折叠数据" data-collapse-label="数据"></button>
+        </div>
+        <div class="card-body" id="settings-data-body">
           <div class="danger-zone">
             <button id="exportBtn" class="btn btn-ghost btn-sm" type="button">导出当前用户数据</button>
             <button id="clearDataBtn" class="btn btn-danger btn-sm" type="button">清空当前用户数据</button>
@@ -3550,11 +3594,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     imageModel: $('#imageModel'),
     translateModelSelect: $('#translateModelSelect'),
     translateModel: $('#translateModel'),
-    count: $('#count'),
-    settingsSizeChips: $('#settingsSizeChips'),
-    settingsSizeCustom: $('#settingsSizeCustom'),
-    settingsSizeWidth: $('#settingsSizeWidth'),
-    settingsSizeHeight: $('#settingsSizeHeight'),
     settingsSaved: $('#settingsSaved'),
     exportBtn: $('#exportBtn'),
     clearDataBtn: $('#clearDataBtn'),
@@ -3590,6 +3629,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     translateBtn: $('#translateBtn'),
     translateHint: $('#translateHint'),
     createSizeChips: $('#createSizeChips'),
+    createCount: $('#createCount'),
     createSizeCustom: $('#createSizeCustom'),
     createSizeWidth: $('#createSizeWidth'),
     createSizeHeight: $('#createSizeHeight'),
@@ -3796,7 +3836,60 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     el.tabSettings?.querySelectorAll('[data-anchor]').forEach((button) => {
       button.addEventListener('click', () => {
         const target = document.getElementById(button.dataset.anchor);
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (!target) return;
+        if (target.classList.contains('is-collapsed')) applyCollapsedState(target, false);
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+  }
+
+  /* ---------- 设置页折叠（记忆状态） ---------- */
+  const COLLAPSED_STORAGE_KEY = 'ois.ui.collapsedSections';
+
+  function loadCollapsedSections() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(COLLAPSED_STORAGE_KEY) || '[]');
+      return new Set(Array.isArray(raw) ? raw : []);
+    } catch (error) {
+      return new Set();
+    }
+  }
+
+  function saveCollapsedSections(set) {
+    try {
+      localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify([...set]));
+    } catch (error) {
+      /* 存储不可用时忽略，折叠仍可用 */
+    }
+  }
+
+  function applyCollapsedState(host, collapsed, options = {}) {
+    if (!host) return;
+    host.classList.toggle('is-collapsed', collapsed);
+    const button = host.querySelector(':scope > .card-header > .collapse-btn, :scope > .field-group-head > .collapse-btn');
+    if (button) {
+      button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      const label = button.dataset.collapseLabel || '';
+      button.setAttribute('aria-label', `${collapsed ? '展开' : '折叠'}${label}`);
+    }
+    const key = host.dataset.collapseKey;
+    if (key && !options.silent) {
+      const set = loadCollapsedSections();
+      if (collapsed) set.add(key);
+      else set.delete(key);
+      saveCollapsedSections(set);
+    }
+  }
+
+  function bindCollapsibles() {
+    const hosts = document.querySelectorAll('[data-collapse-key]');
+    if (!hosts.length) return;
+    const collapsed = loadCollapsedSections();
+    hosts.forEach((host) => {
+      applyCollapsedState(host, collapsed.has(host.dataset.collapseKey), { silent: true });
+      const button = host.querySelector(':scope > .card-header > .collapse-btn, :scope > .field-group-head > .collapse-btn');
+      button?.addEventListener('click', () => {
+        applyCollapsedState(host, !host.classList.contains('is-collapsed'));
       });
     });
   }
@@ -4394,10 +4487,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return `${safeWidth}x${safeHeight}`;
   }
 
-  /** 设置页与创作页两组 chip，共用同一份 state.settings.size。 */
+  /** 尺寸 chip 只保留创作页一组（设置页默认值已移除）。 */
   function sizeChipGroups() {
     return [
-      { chips: el.settingsSizeChips, custom: el.settingsSizeCustom, width: el.settingsSizeWidth, height: el.settingsSizeHeight },
       { chips: el.createSizeChips, custom: el.createSizeCustom, width: el.createSizeWidth, height: el.createSizeHeight },
     ].filter((group) => group.chips);
   }
@@ -4507,7 +4599,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     el.textApiKey.value = state.settings.textApiKey || '';
     el.imageModel.value = state.settings.imageModel || '';
     el.translateModel.value = state.settings.translateModel || '';
-    el.count.value = String(state.settings.count || 1);
+    if (el.createCount) el.createCount.value = String(state.settings.count || 1);
     renderModelOptions();
     state.sizeCustomActive = !SIZE_PRESETS.some((preset) => preset.value === sizeFromString(state.settings.size)?.value);
     renderSizeChips();
@@ -4522,15 +4614,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     state.settings.textApiKey = el.textApiKey.value;
     state.settings.imageModel = el.imageModel.value.trim();
     state.settings.translateModel = el.translateModel.value.trim();
-    const countValue = Number(el.count.value);
+    const countValue = el.createCount ? Number(el.createCount.value) : Number(state.settings.count);
     if (Number.isFinite(countValue)) {
       state.settings.count = clamp(Math.trunc(countValue), 1, 10);
     }
 
     syncModelSelect(el.imageModelSelect, state.settings.imageModel);
     syncModelSelect(el.translateModelSelect, state.settings.translateModel);
-    if (options.clampCount) {
-      el.count.value = String(state.settings.count);
+    if (options.clampCount && el.createCount) {
+      el.createCount.value = String(state.settings.count);
     }
     scheduleSaveSettings();
   }
@@ -9759,13 +9851,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       el.textApiKey,
       el.imageModel,
       el.translateModel,
-      el.count,
     ]) {
       input.addEventListener('input', () => readSettingsFromForm());
       input.addEventListener('change', () => readSettingsFromForm());
     }
-    el.count.addEventListener('change', () => readSettingsFromForm({ clampCount: true }));
-    el.count.addEventListener('blur', () => readSettingsFromForm({ clampCount: true }));
+    if (el.createCount) {
+      el.createCount.addEventListener('input', () => readSettingsFromForm());
+      el.createCount.addEventListener('change', () => readSettingsFromForm({ clampCount: true }));
+      el.createCount.addEventListener('blur', () => readSettingsFromForm({ clampCount: true }));
+    }
     for (const input of [el.imageBaseUrl, el.textBaseUrl]) {
       input.addEventListener('blur', () => {
         if (!input.value.trim()) return;
@@ -10243,6 +10337,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   async function init() {
     initTabs();
     initPopovers();
+    bindCollapsibles();
     applySettingsToForm();
     renderPresetSelect();
     syncPresetPanel(selectedMergedPreset());

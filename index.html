@@ -2446,6 +2446,32 @@
   }
   ::-webkit-scrollbar-thumb:hover { background: rgba(17, 24, 39, .28); background-clip: padding-box; }
 
+  /* 滚动容器左右预留等宽槽位：出现滚动条时左右留白也保持对称 */
+  .tab-page { scrollbar-gutter: stable both-edges; }
+
+  /* 移动端：滚动条不占布局宽度，避免右侧比左侧多出一条滚动条 */
+  @media (max-width: 900px) {
+    .tab-page,
+    .results-body-v2,
+    .drawer-users,
+    .request-log,
+    .popover-panel,
+    .model-class-list,
+    .history-chips,
+    .help-body pre {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .tab-page::-webkit-scrollbar,
+    .results-body-v2::-webkit-scrollbar,
+    .drawer-users::-webkit-scrollbar,
+    .request-log::-webkit-scrollbar,
+    .popover-panel::-webkit-scrollbar,
+    .model-class-list::-webkit-scrollbar,
+    .history-chips::-webkit-scrollbar,
+    .help-body pre::-webkit-scrollbar { width: 0; height: 0; display: none; }
+  }
+
   /* ---------- 1. 应用壳 ---------- */
   .app-main { display: block; overflow: hidden; }
 

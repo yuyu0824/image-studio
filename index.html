@@ -10268,9 +10268,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    仅在 http(s) 下注册：file:// 直接双击打开时跳过，避免无意义的失败日志 */
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js')
-      .then((reg) => console.log('SW registered!', reg))
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        console.log('SW registered!', reg);
+        return reg.update().catch(() => null);
+      })
       .catch((err) => console.log('SW registration failed!', err));
+  });
+  // 新版本接管时自动刷新一次（首次安装不算），避免继续停留在旧页面
+  let refreshing = false;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || refreshing) return;
+    refreshing = true;
+    window.location.reload();
   });
 }
 </script>

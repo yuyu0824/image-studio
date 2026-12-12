@@ -398,6 +398,11 @@
   .count-input { width: 62px; height: 32px; padding: 0 8px; text-align: center; font-size: 13px; }
   @media (max-width: 960px) {
     .channel-grid { grid-template-columns: minmax(0, 1fr); }
+    .channel-grid > .field-group + .field-group {
+      margin-top: 2px;
+      padding-top: 16px;
+      border-top: 1px dashed rgba(17, 24, 39, .08);
+    }
   }
 
   .input, .select, .textarea {
@@ -2514,11 +2519,6 @@
     border: 0;
     border-radius: 0;
     background: transparent;
-  }
-  .field-group + .field-group {
-    margin-top: 2px;
-    padding-top: 16px;
-    border-top: 1px dashed rgba(17, 24, 39, .08);
   }
   .field-group-title { font-size: 14px; font-weight: 600; }
   .field-group-tag {

@@ -2596,10 +2596,15 @@
   .work-prompt { font-size: 12px; color: var(--ink); min-height: 36px; }
   .work-meta { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; font-size: 12px; }
   .work-meta > span:last-child { flex: 0 0 auto; }
-  .work-actions-row { gap: 8px; }
+  .work-actions-row { gap: 8px; flex-wrap: wrap; row-gap: 6px; }
   .work-card .work-download,
-  .work-card .work-delete { min-height: 30px; height: 30px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
+  .work-card .work-delete,
+  .work-card .work-replay { min-height: 30px; height: 30px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
+  .work-card .work-replay { padding: 0 8px; }
   .work-thumb .zoom-hint { font-size: 11px; }
+  @media (max-width: 420px) {
+    #worksPanel .works-grid { grid-template-columns: minmax(0, 1fr); }
+  }
 
   /* 禁用态：浅灰底 + 柔灰字，避免深色块显得像可点 */
   .btn:disabled { opacity: 1; }
@@ -2716,6 +2721,17 @@
     min-height: 44px;
     height: 44px;
     font-size: 14px;
+  }
+  /* 生成中：按钮变成「取消生成」，换成浅底警示样式，避免和主按钮混淆 */
+  #generateBtn.is-cancellable:not(:disabled) {
+    background: #f3ede8;
+    color: #8f4a28;
+    border: 1px solid rgba(181, 100, 60, .35);
+    box-shadow: none;
+  }
+  #generateBtn.is-cancellable:not(:disabled):hover {
+    background: #f0e4da;
+    color: #7c3d20;
   }
   .btn-sm { font-size: 14px; }
   .works-actions .btn-sm { font-size: 14px; }
@@ -2847,7 +2863,7 @@
               <input id="refInput" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
               <p id="refUploadHint" class="hint" hidden></p>
               <div id="refGrid" class="ref-groups"></div>
-              <div id="refEmpty" class="mini-empty">还没有参考图。没有已启用的参考图时，只会发送提示词。</div>
+              <div id="refEmpty" class="mini-empty">还没有参考图。可拖拽图片到此处，或按 Ctrl+V 粘贴；没有已启用的参考图时，只会发送提示词。</div>
             </section>
 
             <section class="size-field">
@@ -3230,6 +3246,7 @@
         <p id="viewerMeta" class="viewer-meta"></p>
       </div>
       <div class="viewer-actions">
+        <button id="viewerReplay" class="btn btn-ghost btn-sm" type="button">复现参数</button>
         <button id="viewerOpen" class="btn btn-ghost btn-sm" type="button" hidden>打开原图</button>
       </div>
     </div>
@@ -3529,6 +3546,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     viewerPrompt: $('#viewerPrompt'),
     viewerMeta: $('#viewerMeta'),
     viewerOpen: $('#viewerOpen'),
+    viewerReplay: $('#viewerReplay'),
   };
 
   /* =========================================================================
@@ -3571,6 +3589,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     resultEditorMode: '',
     resultLoading: false,
     mainPreviewToken: 0,
+    generateController: null,
     initialized: false,
   };
 
@@ -5942,22 +5961,51 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     });
   }
 
+  /** 用户主动取消（点“取消生成”）时抛出的错误，与超时区分开，不显示成错误。 */
+  function makeCancelledError(label) {
+    return new AppError(`${label}已取消。`, { code: 'CANCELLED' });
+  }
+
+  function isAbortError(error) {
+    return error?.name === 'AbortError' || error?.code === 'CANCELLED';
+  }
+
   function clearResponseTimeout(response) {
     const pending = pendingResponseTimeouts.get(response);
     if (!pending) return;
     clearTimeout(pending.timer);
+    if (typeof pending.detach === 'function') pending.detach();
     pendingResponseTimeouts.delete(response);
   }
 
-  async function fetchWithTimeout(url, options, timeoutMs, label) {
+  async function fetchWithTimeout(url, options, timeoutMs, label, cancelSignal = null) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const onCancel = () => controller.abort();
+    let cancelLinked = false;
+    if (cancelSignal) {
+      if (cancelSignal.aborted) controller.abort();
+      else {
+        cancelSignal.addEventListener('abort', onCancel, { once: true });
+        cancelLinked = true;
+      }
+    }
+    const detach = () => {
+      if (cancelLinked) {
+        cancelLinked = false;
+        cancelSignal.removeEventListener('abort', onCancel);
+      }
+    };
     let response;
     try {
       response = await fetch(url, { ...options, signal: controller.signal });
     } catch (error) {
       clearTimeout(timer);
-      if (error?.name === 'AbortError') throw makeTimeoutError(label);
+      detach();
+      if (error?.name === 'AbortError') {
+        if (cancelSignal?.aborted) throw makeCancelledError(label);
+        throw makeTimeoutError(label);
+      }
       if (error instanceof TypeError) {
         throw new AppError(`${label}网络请求失败。`, {
           code: 'NETWORK',
@@ -5968,7 +6016,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         code: 'NETWORK',
       });
     }
-    pendingResponseTimeouts.set(response, { timer, controller, label });
+    pendingResponseTimeouts.set(response, { timer, controller, label, cancelSignal, detach });
     return response;
   }
 
@@ -5979,6 +6027,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     } catch (error) {
       const pending = pendingResponseTimeouts.get(response);
       if (error?.name === 'AbortError' || pending?.controller.signal.aborted) {
+        if (pending?.cancelSignal?.aborted) throw makeCancelledError(pending?.label || '请求');
         throw makeTimeoutError(pending?.label || '请求');
       }
       throw error;
@@ -5994,6 +6043,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     } catch (error) {
       const pending = pendingResponseTimeouts.get(response);
       if (error?.name === 'AbortError' || pending?.controller.signal.aborted) {
+        if (pending?.cancelSignal?.aborted) throw makeCancelledError(pending?.label || '请求');
         throw makeTimeoutError(pending?.label || '请求');
       }
       throw error;
@@ -6133,7 +6183,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return data;
   }
 
-  async function postJson(endpoint, body, timeoutMs, label, context = 'api', baseType = 'image') {
+  async function postJson(endpoint, body, timeoutMs, label, context = 'api', baseType = 'image', cancelSignal = null) {
     const url = buildApiUrl(endpoint, baseType);
     const response = await fetchWithTimeout(
       url,
@@ -6147,6 +6197,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       },
       timeoutMs,
       label,
+      cancelSignal,
     );
     const resourceName = context === 'translation' ? '文本' : context === 'orchestration' ? '编排结果' : '图片';
     return readApiResponse(response, { context, endpoint, resourceName });
@@ -6189,7 +6240,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return value;
   }
 
-  async function translatePrompt(chinese, settingsSnapshot) {
+  async function translatePrompt(chinese, settingsSnapshot, cancelSignal = null) {
     const model = String(settingsSnapshot.translateModel || '').trim();
     if (!model) {
       throw new AppError('请先在设置中填写翻译模型。', {
@@ -6214,6 +6265,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       '翻译',
       'translation',
       'text',
+      cancelSignal,
     );
     const text = extractChatText(data);
     if (!text || !text.trim()) {
@@ -6290,7 +6342,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    * AI 编排：一次文本调用同时决定 useRoles 和最终英文提示词。
    * response_format 不支持时自动去掉该字段重试一次。
    */
-  async function requestOrchestration({ chinese, english, refs, settingsSnapshot }) {
+  async function requestOrchestration({ chinese, english, refs, settingsSnapshot, cancelSignal = null }) {
     const model = String(settingsSnapshot.translateModel || '').trim();
     if (!model) {
       throw new AppError('请先在设置中填写文本模型。', {
@@ -6349,6 +6401,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         'AI 编排',
         'orchestration',
         'text',
+        cancelSignal,
       );
     } catch (error) {
       if (!isResponseFormatUnsupported(error)) throw error;
@@ -6361,6 +6414,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         'AI 编排',
         'orchestration',
         'text',
+        cancelSignal,
       );
     }
 
@@ -6676,7 +6730,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     };
   }
 
-  async function callImagesGenerations(prompt, settings) {
+  async function callImagesGenerations(prompt, settings, cancelSignal = null) {
     const body = {
       model: String(settings.imageModel || '').trim(),
       prompt,
@@ -6689,11 +6743,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       IMAGE_TIMEOUT,
       '生图',
       'generation',
+      'image',
+      cancelSignal,
     );
     return extractImageCandidates(data, { mode: 'images' });
   }
 
-  async function callImagesEdits(prompt, refs, settings) {
+  async function callImagesEdits(prompt, refs, settings, cancelSignal = null) {
     const form = new FormData();
     form.append('model', String(settings.imageModel || '').trim());
     form.append('prompt', prompt);
@@ -6714,6 +6770,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       { method: 'POST', headers: authHeaders('image'), body: form },
       IMAGE_TIMEOUT,
       '生图',
+      cancelSignal,
     );
     const data = await readApiResponse(response, {
       context: 'ref',
@@ -6722,9 +6779,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return extractImageCandidates(data, { mode: 'images' });
   }
 
-  async function generateImages(prompt, refs, settings, modeInfo) {
-    if (modeInfo.requestMode === 'text') return callImagesGenerations(prompt, settings);
-    if (modeInfo.requestMode === 'ref') return callImagesEdits(prompt, refs, settings);
+  async function generateImages(prompt, refs, settings, modeInfo, cancelSignal = null) {
+    if (modeInfo.requestMode === 'text') return callImagesGenerations(prompt, settings, cancelSignal);
+    if (modeInfo.requestMode === 'ref') return callImagesEdits(prompt, refs, settings, cancelSignal);
     throw new AppError('未知的生图请求方式。');
   }
 
@@ -6798,6 +6855,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         promptZH: context.promptZH,
         promptEN: context.promptEN,
         finalPrompt: context.finalPrompt || context.promptEN || '',
+        description: context.description || '',
+        negative: context.negative || '',
+        advanced: context.advanced === true,
         model: context.model,
         size: context.size,
         mode: normalizeWorkMode({ mode: context.mode, source: context.source }),
@@ -7015,7 +7075,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       removeWork.className = 'btn btn-ghost work-delete';
       removeWork.dataset.deleteWork = meta.id;
       removeWork.textContent = '删除';
-      actions.append(dimensions, download, removeWork);
+      const replay = document.createElement('button');
+      replay.type = 'button';
+      replay.className = 'btn btn-ghost work-replay';
+      replay.dataset.replayWork = meta.id;
+      replay.textContent = '复现';
+      replay.title = '把这次的提示词、负向词和尺寸填回创作页';
+      actions.append(dimensions, replay, download, removeWork);
       info.append(prompt, metaRow, actions);
       card.appendChild(info);
 
@@ -7967,6 +8033,89 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
   }
 
+  async function replayWorkParameters(workId) {
+    if (state.busy) {
+      toast('当前有生成任务在进行，完成或取消后再复现参数。', { type: 'warn' });
+      return;
+    }
+    const meta = state.works.find((item) => item.id === workId);
+    if (!meta) return;
+
+    // 英文描述：新作品直接存了 description；旧作品从最终 prompt 里剥掉参考图声明与 Avoid。
+    let english = stripTrailingAvoid(String(meta.description || '')).trim();
+    let negative = String(meta.negative || '').trim();
+    const storedAvoid = extractTrailingAvoid(String(meta.description || '')).trim();
+    if (!negative && storedAvoid) negative = storedAvoid;
+    if (!english) {
+      const legacy = stripReferenceDeclarations(meta.finalPrompt || meta.promptEN || '');
+      const legacyAvoid = extractTrailingAvoid(legacy);
+      if (!negative && legacyAvoid) negative = legacyAvoid;
+      english = cleanPositivePart(stripTrailingAvoid(legacy));
+    }
+    if (negative) english = english ? `${english}\n\nAvoid: ${negative}` : `Avoid: ${negative}`;
+
+    el.zhPrompt.value = meta.promptZH || '';
+    el.enPrompt.value = english;
+    el.zhPrompt.dispatchEvent(new Event('input', { bubbles: true }));
+    el.enPrompt.dispatchEvent(new Event('input', { bubbles: true }));
+
+    if (meta.size) applySizeValue(meta.size, { silent: true });
+    if (typeof meta.advanced === 'boolean') setAdvancedMode(meta.advanced);
+    scheduleSaveSettings();
+    switchTab('create');
+
+    let refInfo = { ok: 0, missing: 0, total: 0 };
+    try {
+      refInfo = await restoreReferenceSelection(meta.refsSnapshot);
+    } catch (error) {
+      console.warn('恢复参考图失败', error);
+    }
+
+    const parts = ['已复现参数，提示词与尺寸已填回创作页'];
+    if (refInfo.total) {
+      parts.push(refInfo.missing ? `参考图恢复 ${refInfo.ok}/${refInfo.total} 张（其余已删除）` : `已恢复 ${refInfo.ok} 张参考图`);
+    }
+    if (!meta.description) parts.push('旧作品缺英文描述，已尽量还原');
+    toast(parts.join('；'), { type: 'success', duration: 8000 });
+  }
+
+  /** 旧作品兼容：去掉最终 prompt 开头的 “Image N is …” 角色声明。 */
+  function stripReferenceDeclarations(text) {
+    const value = String(text || '').trim();
+    if (!/^Image\s+\d+\s+is\s/i.test(value)) return value;
+    const split = value.indexOf('\n\n');
+    return split >= 0 ? value.slice(split + 2).trim() : '';
+  }
+
+  /**
+   * 按作品的 refsSnapshot 恢复参考图：角色对齐、只启用当时用到的图。
+   * 返回 { ok, missing, total }，missing 表示已删除/不存在。
+   */
+  async function restoreReferenceSelection(snapshot) {
+    const wanted = (Array.isArray(snapshot) ? snapshot : []).filter((item) => item && item.refId);
+    if (!wanted.length) return { ok: 0, missing: 0, total: 0 };
+    const byId = new Map(state.refs.map((item) => [String(item.id), item]));
+    const wantedIds = new Set();
+    let missing = 0;
+    for (const item of wanted) {
+      const ref = byId.get(String(item.refId));
+      if (!ref) {
+        missing += 1;
+        continue;
+      }
+      wantedIds.add(String(ref.id));
+      const targetRole = normalizeReferenceRole(item.role);
+      if (normalizeReferenceRole(ref.role) !== targetRole) {
+        await updateReferenceRole(ref.id, targetRole);
+      }
+    }
+    if (!wantedIds.size) return { ok: 0, missing, total: wanted.length };
+    for (const ref of [...state.refs]) {
+      await toggleReference(ref.id, wantedIds.has(String(ref.id)));
+    }
+    return { ok: wantedIds.size, missing, total: wanted.length };
+  }
+
   function openViewer(workId) {
     const index = state.works.findIndex((item) => item.id === workId);
     if (index < 0) return;
@@ -8478,9 +8627,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     updateBusyUI();
   }
 
+  /** 取消当前生成：中止进行中的网络请求，交给 handleGenerate 的 catch 统一收尾。 */
+  function cancelGeneration() {
+    const controller = state.generateController;
+    if (!controller || controller.signal.aborted) return;
+    setStatus('正在取消…', 'loading');
+    stopStatusTicker();
+    controller.abort();
+  }
+
   function updateBusyUI() {
     const busy = !!state.busy;
-    el.generateBtn.disabled = busy;
+    const cancellable = state.busy === 'generate' || state.busy === 'orchestrate';
+    el.generateBtn.disabled = busy && !cancellable;
     el.advancedModeToggle.disabled = busy;
     el.translateBtn.disabled = busy;
     el.exportBtn.disabled = busy;
@@ -8494,7 +8653,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     el.pullTextModelsBtn.disabled = busy || state.modelsBusy;
     el.userSelect.disabled = false;
 
-    if (state.busy === 'orchestrate') {
+    if (cancellable) {
+      el.generateBtn.classList.remove('is-loading');
+      el.generateBtn.classList.add('is-cancellable');
+      el.generateBtn.textContent = '取消生成';
+    } else if (state.busy === 'orchestrate') {
       el.generateBtn.classList.add('is-loading');
       el.generateBtn.textContent = '编排中…';
     } else if (state.busy === 'generate') {
@@ -8502,6 +8665,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       el.generateBtn.textContent = '生成中…';
     } else {
       el.generateBtn.classList.remove('is-loading');
+      el.generateBtn.classList.remove('is-cancellable');
       el.generateBtn.textContent = '直接生成';
     }
     if (state.busy === 'translate') {
@@ -8591,6 +8755,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     parentPrompt = '',
     snapshotRefs = null,
     openResult = false,
+    cancelSignal = null,
   }) {
     const prompt = String(finalPrompt || '').trim() || buildFinalPrompt(refs, { description: english });
     const modeLabel = sourceLabel || modeInfo.label;
@@ -8602,7 +8767,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     );
 
     try {
-      const candidates = await generateImages(prompt, refs, settingsSnapshot, modeInfo);
+      const candidates = await generateImages(prompt, refs, settingsSnapshot, modeInfo, cancelSignal);
       if (!candidates.length) {
         let preview = '';
         try {
@@ -8633,6 +8798,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         promptZH: chinese,
         promptEN: prompt,
         finalPrompt: prompt,
+        description: cleanPositivePart(stripTrailingAvoid(String(english || ''))),
+        negative: collectAvoidPhrases().join(', '),
+        advanced: mode === 'orchestrate',
         model: settingsSnapshot.imageModel,
         size: settingsSnapshot.size || 'auto',
         mode,
@@ -8677,6 +8845,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
 
   async function handleGenerate() {
+    if (state.busy === 'generate' || state.busy === 'orchestrate') {
+      cancelGeneration();
+      return;
+    }
     if (state.busy) return;
     const userId = state.activeUserId;
     if (!userId) return;
@@ -8695,6 +8867,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     let modeInfo = { requestMode: 'text', label: '文生图' };
     let finalPrompt = '';
 
+    const controller = new AbortController();
+    state.generateController = controller;
+    const { signal } = controller;
+
     setBusy(state.advancedMode ? 'orchestrate' : 'generate');
     setResultLoading(true);
     try {
@@ -8707,10 +8883,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (state.activeUserId !== userId) {
         throw new AppError('用户已切换，已取消本次生成。', { code: 'USER_SWITCHED' });
       }
+      if (signal.aborted) throw makeCancelledError('生成');
 
       // 高级模式：文本模型选图 + 直接给最终提示词；编排失败就无缝回退到普通生成。
       if (state.advancedMode) {
-        const plan = await tryAdvancedPlan({ chinese, english, refs, settingsSnapshot, userId });
+        const plan = await tryAdvancedPlan({ chinese, english, refs, settingsSnapshot, userId, cancelSignal: signal });
         if (plan) {
           refs = plan.refs;
           finalPrompt = plan.finalPrompt;
@@ -8725,13 +8902,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (!finalPrompt && !english && chinese) {
         setStatus('英文提示词为空，正在自动翻译…', 'loading');
         try {
-          english = await translatePrompt(chinese, settingsSnapshot);
+          english = await translatePrompt(chinese, settingsSnapshot, signal);
           if (state.activeUserId !== userId) {
             throw new AppError('用户已切换，已取消本次生成。', { code: 'USER_SWITCHED' });
           }
           el.enPrompt.value = english;
         } catch (error) {
-          if (error?.code === 'USER_SWITCHED') throw error;
+          if (error?.code === 'USER_SWITCHED' || error?.code === 'CANCELLED') throw error;
           console.warn('自动翻译失败，已改用原文继续生成。', error);
           english = chinese;
           toast(`自动翻译失败，已直接用原文生成。${error?.userMessage || error?.message || ''}`, {
@@ -8752,9 +8929,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         modeInfo,
         mode: finalPrompt ? 'orchestrate' : 'direct',
         sourceLabel: finalPrompt ? '高级模式' : '',
+        cancelSignal: signal,
       });
     } catch (error) {
-      if (error?.code === 'USER_SWITCHED') {
+      if (error?.code === 'CANCELLED') {
+        setStatus('已取消生成。', 'info');
+        toast('已取消本次生成。', { type: 'info' });
+      } else if (error?.code === 'USER_SWITCHED') {
         setStatus(error.message, 'info');
         toast(error.message, { type: 'info' });
       } else if (modeInfo.requestMode === 'ref' && isUnsupportedRefError(error)) {
@@ -8764,6 +8945,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         reportError(error, '生成失败', 'generate');
       }
     } finally {
+      if (state.generateController === controller) state.generateController = null;
       setResultLoading(false);
       stopStatusTicker();
       setBusy(null);
@@ -8797,10 +8979,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return `${declarations.join(' ')} ${body}`.trim();
   }
 
-  async function tryAdvancedPlan({ chinese, english, refs, settingsSnapshot, userId }) {
+  async function tryAdvancedPlan({ chinese, english, refs, settingsSnapshot, userId, cancelSignal = null }) {
     setStatus('正在编排…', 'loading');
     try {
-      const plan = await requestOrchestration({ chinese, english, refs, settingsSnapshot });
+      const plan = await requestOrchestration({ chinese, english, refs, settingsSnapshot, cancelSignal });
       if (state.activeUserId !== userId) return null;
       const useRoles = new Set(plan.useRoles);
       // 按角色顺序过滤，再把编号对齐到过滤后的 image[]。
@@ -8812,6 +8994,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       return { refs: selected, finalPrompt: normalizeOrchestratedPrompt(plan.finalPrompt, selected) };
     } catch (error) {
       if (error?.code === 'USER_SWITCHED') throw error;
+      // 用户主动取消 / 超时不回退，直接上报给 handleGenerate 处理。
+      if (error?.code === 'CANCELLED' || error?.code === 'TIMEOUT') throw error;
       console.warn('AI 润色失败，已自动回退', error);
       const detail = error?.userMessage || error?.message || '未知错误';
       toast(`AI 润色失败，已自动回退。${detail}`, { type: 'warn', duration: 10000 });
@@ -9108,6 +9292,24 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       handleReferenceFiles(event.dataTransfer?.files, 'charA');
     });
 
+    // Ctrl+V：把剪贴板里的图片直接加为参考图（角色默认“角色A”，可在缩略图上改）。
+    document.addEventListener('paste', (event) => {
+      if (state.busy) return;
+      const items = event.clipboardData?.items;
+      if (!items || !items.length) return;
+      const files = [];
+      for (const item of items) {
+        if (item.kind !== 'file' || !String(item.type || '').startsWith('image/')) continue;
+        const file = item.getAsFile();
+        if (file) files.push(file);
+      }
+      if (!files.length) return; // 纯文本粘贴保持默认行为
+      event.preventDefault();
+      if (!state.activeUserId) return;
+      handleReferenceFiles(files, 'charA');
+      toast(`已从剪贴板添加 ${files.length} 张参考图。`, { type: 'success' });
+    });
+
     el.refGrid.addEventListener('click', (event) => {
       const removeButton = event.target.closest('[data-delete-ref]');
       if (removeButton) {
@@ -9165,6 +9367,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const deleteButton = event.target.closest('[data-delete-work]');
       if (deleteButton) {
         deleteWorkById(deleteButton.dataset.deleteWork);
+        return;
+      }
+      const replayButton = event.target.closest('[data-replay-work]');
+      if (replayButton) {
+        replayWorkParameters(replayButton.dataset.replayWork);
         return;
       }
       // 点击卡片空白处（不含复选框、按钮、输入框）也打开大图预览。
@@ -9274,6 +9481,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     el.viewerOpen.addEventListener('click', () => {
       const meta = state.works[state.viewerIndex];
       if (meta?.remoteUrl) openExternal(meta.remoteUrl);
+    });
+    el.viewerReplay.addEventListener('click', () => {
+      const meta = state.works[state.viewerIndex];
+      if (!meta) return;
+      closeViewer();
+      replayWorkParameters(meta.id);
     });
     document.addEventListener('keydown', (event) => {
       if (!el.viewerDialog.open) return;

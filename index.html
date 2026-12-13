@@ -3773,6 +3773,41 @@
     .topbar .user-label { display: none; }
   }
 
+
+  /* 英文提示词从创作页移除：改提示词统一走「编辑提示词再生成」 */
+  #translateBtn,
+  .en-collapse { display: none !important; }
+
+  /* 手机端尺寸按钮压缩：一行 4 个、去掉图形、降低高度 */
+  @media (max-width: 480px) {
+    .size-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .size-chips .size-chip,
+    .size-chips-compact .size-chip {
+      min-height: 36px;
+      height: 36px;
+      padding: 0 2px;
+      gap: 0;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1;
+    }
+    .size-chips .size-chip .size-shape,
+    .size-chips-compact .size-chip .size-shape,
+    .size-chips .size-chip small,
+    .size-chips-compact .size-chip small { display: none; }
+    .size-custom { margin-top: 8px; }
+    .size-custom .input { max-width: 96px; }
+  }
+  /* 创作页尺寸：桌面端也固定两行四列，视觉与手机端一致 */
+  #tab-create .size-chips,
+  #tab-create .size-chips-compact { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  #tab-create .size-chip { min-height: 46px; }
+  @media (max-width: 480px) {
+    #tab-create .size-chips,
+    #tab-create .size-chips-compact { gap: 6px; }
+    #tab-create .size-chip { min-height: 36px; }
+  }
+
   /* 折叠后不要留下白色 padding 条 */
   .settings-card.is-collapsed { padding-bottom: 0; }
   html[data-theme="ovo"] .settings-card.is-collapsed,
@@ -3852,15 +3887,15 @@
         <section class="card create-card">
           <div class="card-body">
             <div class="field prompt-main-field">
-              <label for="zhPrompt">中文提示词</label>
-              <textarea id="zhPrompt" class="textarea" rows="3" placeholder="例如：一只橘猫坐在窗台上，午后阳光，电影感"></textarea>
+              <label for="zhPrompt">提示词</label>
+              <textarea id="zhPrompt" class="textarea" rows="3" placeholder="例如：一只橘猫坐在窗台上，午后阳光，电影感 / a cat on the windowsill, afternoon light, cinematic"></textarea>
             </div>
 
             <div class="prompt-toolbar">
               <button id="translateBtn" class="btn btn-soft btn-sm" type="button">翻译成英文</button>
               <button id="presetToggleBtn" class="btn btn-ghost btn-sm" type="button" aria-haspopup="dialog" aria-expanded="false">预设词 ▾</button>
               <span class="spacer"></span>
-              <span class="hint" id="translateHint">调用 chat/completions</span>
+              <span class="hint" id="translateHint">生成前自动翻译 / 润色</span>
             </div>
 
             <div class="en-collapse">
@@ -3914,7 +3949,7 @@
               </label>
               <button id="generateBtn" class="btn btn-primary btn-block" type="button">直接生成</button>
             </section>
-            <p class="generate-note">关闭时：有启用的参考图就带上，否则只发提示词；英文为空会先自动翻译。开启后由文本模型挑图并直接给出最终提示词。</p>
+            <p class="generate-note">关闭时：有启用的参考图就带上；中文提示词会先翻译并润色，英文提示词会直接润色，再交给图像模型。开启后由文本模型挑图并直接给出最终提示词。</p>
 
             <div id="genStatus" class="status" role="status" aria-live="polite" hidden></div>
 
@@ -4197,7 +4232,7 @@
           <li><b>B · 文本接口</b>：翻译和 AI 编排用的地址与 Key 单独填，可以来自完全不同的中转站；两个通道不会互相复用，留空时对应功能会直接报错提示。</li>
           <li>两把 Key 都只保存在本机 localStorage；本地免鉴权代理可以留空。</li>
           <li>点“拉取模型”后，在上方 A / B 分组里分别选择生图模型和文本模型，也可直接输入中转站模型名；模型分类不对时点“修正分类”。</li>
-          <li>点“翻译成英文”测试文本接口（B），再点“直接生成”测试生图接口（A）。</li>
+          <li>点“直接生成”即可同时测试文本接口（B）与生图接口（A）：文本模型会先翻译并润色提示词。</li>
         </ol>
       </div>
       <div>
@@ -4216,7 +4251,7 @@
         <h4>4. 高级模式（AI 自动编排）</h4>
         <ol>
           <li>创作页“直接生成”按钮上方有一个“高级模式”开关，默认关闭；开关状态记录在本机 <code>localStorage</code> 的 <code>ovoGptImageAdvancedMode</code>。</li>
-          <li>关闭时：按普通逻辑生成——英文为空先自动翻译，带上所有已启用的参考图。</li>
+          <li>关闭时：按普通逻辑生成——中文先翻译并润色、英文直接润色，再带上所有已启用的参考图。</li>
           <li>开启时：点“直接生成”会先调用文本模型，让它挑选本次要用的参考图并直接给出英文最终 prompt，然后立刻生图，无需任何确认。</li>
           <li>参考图按“用户 → 角色A → 角色B → 角色C → 场景、构图 → 风格”的顺序过滤后提交，编号与 PRESERVE 规则不变。</li>
           <li>编排失败（超时、网络、返回不是 JSON、prompt 为空）会自动回退到普通生成并提示；文本接口未配置时直接提示补全，不会发起生图。</li>
@@ -4226,7 +4261,7 @@
         <h4>5. 预设词（正向 + 反向合并）</h4>
         <ol>
           <li>“预设词”卡片是一个统一面板：顶部下拉选择已有预设，下面的“预设名称 / 正向词 / 反向词”三栏用于编辑当前预设。</li>
-          <li>选中预设会立即把正向词接到英文提示词最前，反向词收进末尾的 <code>Avoid:</code> 段；点“保存当前预设”覆盖保存，“删除当前预设”移除它。</li>
+          <li>选中预设会立即把正向词接到提示词最前，反向词收进末尾的 <code>Avoid:</code> 段；点“保存当前预设”覆盖保存，“删除当前预设”移除它。</li>
           <li>GPT Image 没有 <code>negative_prompt</code> 参数，反向词只作为最终 prompt 的一部分发送，不会额外附加字段。</li>
           <li>预设统一保存在本机 <code>localStorage</code> 的 <code>ovoGptImageMergedPresets</code>；旧版分散的正向/反向预设会在首次打开时自动按名字合并迁移。</li>
         </ol>
@@ -4271,7 +4306,7 @@
         <button id="savePreset" class="btn btn-primary" type="button">保存当前预设</button>
       </div>
     </div>
-    <p class="hint">选中预设后：正向词接到英文提示词前，反向词收进末尾的 “Avoid:” 段。预设只保存在本机。</p>
+    <p class="hint">选中预设后：正向词接到提示词前，反向词收进末尾的 “Avoid:” 段。预设只保存在本机。</p>
   </div>
 </div>
 
@@ -5814,7 +5849,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       .trim();
   }
 
-  /** 选中预设时：正向词插到英文提示词最前，反向词以 Avoid: 追加到末尾。 */
+  /** 选中预设时：正向词插到提示词缓冲最前，反向词以 Avoid: 追加到末尾。 */
   function applyPresetToPrompt(preset) {
     if (!preset) return;
     const positive = cleanPositivePart(preset.positive);
@@ -7569,6 +7604,46 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (!text || !text.trim()) {
       throw new AppError('翻译接口没有返回文本。', {
         hint: '该模型/中转站可能不支持 chat/completions，或返回格式不同。可换一个翻译模型重试。',
+      });
+    }
+    return cleanTranslatedText(text);
+  }
+
+  /**
+   * 生成前的提示词处理：中文 → 翻译 + 润色；英文 → 只润色。
+   * 输出一段可直接送进图像模型的英文提示词。
+   */
+  async function preparePrompt(raw, settingsSnapshot, cancelSignal = null) {
+    const model = String(settingsSnapshot.translateModel || '').trim();
+    if (!model) {
+      throw new AppError('请先在设置里填写文本模型。', {
+        hint: '例如 gpt-4o-mini、deepseek-chat 或中转站支持的对话模型。',
+      });
+    }
+    const looksChinese = /[\u3400-\u9fff]/.test(String(raw || ''));
+    const system = looksChinese
+      ? 'You are an expert prompt engineer for AI image generation. Translate the user prompt from Chinese into natural, vivid English, then polish it: keep every explicit detail (subjects, counts, colors, text in image, composition, style) unchanged, and improve clarity, lighting, composition and camera wording. Output only the final English prompt, without explanations, quotes or markdown.'
+      : 'You are an expert prompt engineer for AI image generation. Polish the user English prompt: keep every explicit detail (subjects, counts, colors, text in image, composition, style) unchanged, and improve clarity, lighting, composition and camera wording. Do not translate or introduce new subjects. Output only the final prompt, without explanations, quotes or markdown.';
+    const data = await postJson(
+      '/v1/chat/completions',
+      {
+        model,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: raw },
+        ],
+        stream: false,
+      },
+      TRANSLATE_TIMEOUT,
+      looksChinese ? '翻译润色' : '润色',
+      'translation',
+      'text',
+      cancelSignal,
+    );
+    const text = extractChatText(data);
+    if (!text || !text.trim()) {
+      throw new AppError('文本接口没有返回内容。', {
+        hint: '换一个对话模型或中转站再试；也可以先用「编辑提示词再生成」手写英文。',
       });
     }
     return cleanTranslatedText(text);
@@ -10476,8 +10551,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (!userId) return;
 
     const chinese = el.zhPrompt.value.trim();
-    let english = el.enPrompt.value.trim();
-    if (!chinese && !english && !hasAnyPromptSource()) {
+    const presetPositive = cleanPositivePart(selectedMergedPreset()?.positive || '');
+    let english = '';
+    if (!chinese && !hasAnyPromptSource()) {
       setStatus('请填写提示词或选择预设', 'error');
       el.zhPrompt.focus();
       return;
@@ -10519,25 +10595,36 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
       modeInfo = resolveRequestMode(refs);
 
-      // 只有存在画面描述（中文）时才需要自动翻译；预设单独使用时不应调用翻译接口。
-      // 翻译失败时不能卡死生成：直接用原文兜底，保证图片照样能出。
-      if (!finalPrompt && !english && chinese) {
-        setStatus('英文提示词为空，正在自动翻译…', 'loading');
+      // 英文提示词已隐藏：中文先翻译再润色，英文只润色，结果交给图像模型。
+      // 文本模型失败时不能卡死生成：直接用原文兜底，保证图片照样能出。
+      if (!finalPrompt && chinese) {
+        const looksChinese = /[\u3400-\u9fff]/.test(chinese);
+        setStatus(looksChinese ? '正在翻译并润色提示词…' : '正在润色提示词…', 'loading');
         try {
-          english = await translatePrompt(chinese, settingsSnapshot, signal);
+          const prepared = await preparePrompt(chinese, settingsSnapshot, signal);
           if (state.activeUserId !== userId) {
             throw new AppError('用户已切换，已取消本次生成。', { code: 'USER_SWITCHED' });
           }
+          english = presetPositive && !prepared.toLowerCase().includes(presetPositive.toLowerCase())
+            ? `${presetPositive}, ${prepared}`
+            : prepared;
           el.enPrompt.value = english;
         } catch (error) {
           if (error?.code === 'USER_SWITCHED' || error?.code === 'CANCELLED') throw error;
-          console.warn('自动翻译失败，已改用原文继续生成。', error);
+          console.warn('提示词润色失败，已改用原文继续生成。', error);
           english = chinese;
-          toast(`自动翻译失败，已直接用原文生成。${error?.userMessage || error?.message || ''}`, {
+          toast(`${looksChinese ? '翻译润色' : '润色'}失败，已直接用原文生成。${error?.userMessage || error?.message || ''}`, {
             type: 'warn',
             duration: 8000,
           });
         }
+      }
+
+      if (!english && presetPositive) english = presetPositive;
+      if (!english && !String(el.enPrompt.value).trim()) {
+        throw new AppError('请填写提示词或选择预设', {
+          hint: '可以在提示词框写中文或英文，也可以先选一个预设词。',
+        });
       }
 
       validateImageGenerationSettings(settingsSnapshot);
@@ -11372,9 +11459,6 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 
     paint(readMode());
   })();
-</script>
-</body>
-</html>
 </script>
 </body>
 </html>

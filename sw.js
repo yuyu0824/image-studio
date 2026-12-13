@@ -4,13 +4,16 @@
    - 静态资源（图标、manifest）走 cache-first，减少重复下载。
    修改前端后如需强制刷新，把 CACHE_VERSION 加一即可。 */
 
-const CACHE_VERSION = 'ai-studio-v2';
+const CACHE_VERSION = 'ai-studio-v4';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './icon-192-maskable.png',
+  './icon-512-maskable.png',
+  './apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {

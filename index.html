@@ -5,23 +5,27 @@
   /* 在样式解析前决定「有效主题」：ovo / plain / auto（跟随系统），并同步 PWA 状态栏颜色 */
   (function () {
     var KEY = 'ois.theme';
-    var COLORS = { ovo: '#fbf3f5', plain: '#f6f5f3', dark: '#1b1714' };
-    var MODES = { ovo: 1, plain: 1, dark: 1, auto: 1 };
+    var COLORS = { ovo: '#fbf3f5', jasmine: '#f4f2ee', plain: '#f6f5f3', dark: '#1b1714' };
+    var MODES = { ovo: 1, jasmine: 1, plain: 1, dark: 1, auto: 1 };
     function readMode() {
-      var saved = 'ovo';
-      try { saved = localStorage.getItem(KEY) || 'ovo'; } catch (e) {}
-      return MODES[saved] ? saved : 'ovo';
+      var saved = 'jasmine';
+      try { saved = localStorage.getItem(KEY) || 'jasmine'; } catch (e) {}
+      // 一次性迁移：旧默认「蔷薇」在升级后改为默认展示新的「茉莉」主题，用户之后仍可手动切回。
+      try {
+        if (saved === 'ovo' && localStorage.getItem('ois.theme.migrated') !== '1') saved = 'jasmine';
+      } catch (e) {}
+      return MODES[saved] ? saved : 'jasmine';
     }
     function systemDark() {
       try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; }
     }
     function resolve(mode) {
-      if (mode === 'auto') return systemDark() ? 'dark' : 'ovo';
-      return mode === 'plain' ? 'plain' : (mode === 'dark' ? 'dark' : 'ovo');
+      if (mode === 'auto') return systemDark() ? 'dark' : 'jasmine';
+      return mode === 'plain' ? 'plain' : (mode === 'dark' ? 'dark' : (mode === 'jasmine' ? 'jasmine' : 'ovo'));
     }
     var mode = readMode();
     var effective = resolve(mode);
-    if (effective === 'ovo' || effective === 'dark') document.documentElement.setAttribute('data-theme', effective);
+    if (effective !== 'plain') document.documentElement.setAttribute('data-theme', effective);
     else document.documentElement.removeAttribute('data-theme');
     document.documentElement.setAttribute('data-theme-mode', mode);
     var meta = document.querySelector('meta[name="theme-color"]');
@@ -29,12 +33,12 @@
   })();
 </script>
 <meta charset="UTF-8">
-<meta name="theme-color" content="#fbf3f5">
+<meta name="theme-color" content="#f4f2ee">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="./manifest.json">
 <link rel="preconnect" href="https://fonts.loli.net" crossorigin>
-<link rel="stylesheet" href="https://fonts.loli.net/css2?family=Cormorant+Garamond:wght@500;600&family=Pinyon+Script&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.loli.net/css2?family=Cormorant+Garamond:wght@500;600&family=Pinyon+Script&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@500;600;700&display=swap">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -4180,6 +4184,170 @@ html[data-theme="ovo"] .result-thumb-item:focus-visible {
   }
 
 </style>
+<style id="theme-jasmine">
+/* ---- Jasmine 主题：纸白底 + 墨黑字 + 衬线标题 + 白卡片 ---- */
+html[data-theme="jasmine"] {
+  --bg: #f4f2ee;
+  --bg-2: #eceae4;
+  --panel: #ffffff;
+  --panel-soft: #f8f6f2;
+  --line: rgba(23, 22, 26, .09);
+  --line-strong: rgba(23, 22, 26, .18);
+  --ink: #17161a;
+  --muted: #6e6961;
+  --muted-2: #9a948b;
+  --accent: #17161a;
+  --accent-strong: #000000;
+  --accent-soft: #eceae4;
+  --accent-2: #3a3835;
+  --danger: #b13a30;
+  --danger-soft: #fbeeec;
+  --ok: #2e6b52;
+  --ok-soft: #eef5f0;
+  --warn: #8a6113;
+  --warn-soft: #faf3e3;
+  --radius-lg: 22px;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 0 22px 60px rgba(23, 22, 26, .10);
+  --shadow-sm: 0 8px 26px rgba(23, 22, 26, .07);
+  --ovo-pink: #e9e6e0;
+  --ovo-pink-2: #d8d4cc;
+  --ovo-rose: #17161a;
+  --ovo-rose-d: #000000;
+  --ovo-paper: #ffffff;
+  --ovo-line: rgba(23, 22, 26, .09);
+  --ovo-title: linear-gradient(180deg, #ffffff, #f8f6f2);
+  color-scheme: light;
+}
+html[data-theme="jasmine"] body {
+  background-color: #f4f2ee;
+  background-image: none;
+  color: var(--ink);
+  font-family: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+html[data-theme="jasmine"] .topbar { background: rgba(244, 242, 238, .92); border-bottom: 1px solid var(--line); }
+html[data-theme="jasmine"] .brand-mark { background: #17161a; color: #fff; border-radius: 16px; box-shadow: 0 8px 20px rgba(23, 22, 26, .18); }
+html[data-theme="jasmine"] .brand-copy h1 { font-family: "Noto Serif SC", "Songti SC", SimSun, serif; font-size: 22px; font-weight: 600; letter-spacing: .02em; color: #17161a; }
+html[data-theme="jasmine"] .brand-copy p { font-size: 10px; letter-spacing: .18em; color: var(--muted); }
+
+html[data-theme="jasmine"] .tab-nav { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px; box-shadow: 0 8px 24px rgba(23, 22, 26, .06); }
+html[data-theme="jasmine"] .tab-btn { border-radius: 999px; padding: 8px 18px; font-size: 14px; font-weight: 500; color: #615c55; background: transparent; box-shadow: none; }
+html[data-theme="jasmine"] .tab-btn:hover { background: #f1efea; color: #17161a; }
+html[data-theme="jasmine"] .tab-btn.is-active { background: #17161a; color: #fff; box-shadow: none; }
+
+html[data-theme="jasmine"] .btn { border-radius: 12px; font-weight: 600; }
+html[data-theme="jasmine"] .btn-primary { background: var(--ink); border-color: var(--ink); color: #fff; border-radius: 999px; box-shadow: 0 10px 26px rgba(23, 22, 26, .20); }
+html[data-theme="jasmine"] .btn-primary:hover:not(:disabled) { background: #2b2a2d; border-color: #2b2a2d; }
+html[data-theme="jasmine"] .btn-ghost { background: #fff; border-color: var(--line); color: #3d3a35; }
+html[data-theme="jasmine"] .btn-ghost:hover:not(:disabled) { background: #f4f2ee; border-color: var(--line-strong); }
+html[data-theme="jasmine"] .btn-soft { background: #f1efea; color: #17161a; }
+html[data-theme="jasmine"] .btn-sm { border-radius: 999px; }
+html[data-theme="jasmine"] .btn-block { min-height: 48px; font-size: 15px; }
+
+html[data-theme="jasmine"] .input, html[data-theme="jasmine"] .select, html[data-theme="jasmine"] .textarea {
+  background: #f8f6f2; border: 1px solid var(--line); border-radius: 12px; color: var(--ink);
+}
+html[data-theme="jasmine"] .input:hover, html[data-theme="jasmine"] .select:hover, html[data-theme="jasmine"] .textarea:hover { border-color: rgba(23, 22, 26, .24); }
+html[data-theme="jasmine"] .input:focus, html[data-theme="jasmine"] .select:focus, html[data-theme="jasmine"] .textarea:focus {
+  background: #fff; border-color: #17161a; box-shadow: 0 0 0 4px rgba(23, 22, 26, .09);
+}
+html[data-theme="jasmine"] select option { background: #ffffff; color: #17161a; }
+
+html[data-theme="jasmine"] .card, html[data-theme="jasmine"] .results-card { background: #fff; border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow-sm); }
+html[data-theme="jasmine"] .card-header { padding: 18px 22px 0; }
+html[data-theme="jasmine"] .card-body { padding: 16px 22px 20px; }
+html[data-theme="jasmine"] .card-title,
+html[data-theme="jasmine"] .results-head h2,
+html[data-theme="jasmine"] .works-head h2,
+html[data-theme="jasmine"] .drawer-head h2 {
+  font-family: "Noto Serif SC", "Songti SC", SimSun, serif; font-weight: 600; letter-spacing: .02em; color: var(--ink);
+}
+html[data-theme="jasmine"] .card-title { font-size: 17px; }
+html[data-theme="jasmine"] .results-head h2, html[data-theme="jasmine"] .works-head h2 { font-size: 20px; }
+html[data-theme="jasmine"] .results-head h2 .count-pill { font-family: "Noto Sans SC", sans-serif; }
+html[data-theme="jasmine"] .card-sub, html[data-theme="jasmine"] .works-head p, html[data-theme="jasmine"] .results-head p { color: var(--muted); }
+
+html[data-theme="jasmine"] .create-card::before {
+  content: "创作台";
+  display: block;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--line);
+  font-family: "Noto Serif SC", "Songti SC", SimSun, serif;
+  font-size: 17px; font-weight: 600; letter-spacing: .05em; color: var(--ink);
+}
+html[data-theme="jasmine"] .create-card .card-body { padding-top: 16px; }
+html[data-theme="jasmine"] .results-head { padding: 18px 22px 14px; border-bottom: 1px solid var(--line); background: transparent; }
+html[data-theme="jasmine"] .works-head { padding: 18px 22px; border-bottom: 1px solid var(--line); }
+html[data-theme="jasmine"] .results-body, html[data-theme="jasmine"] .works-body { background: #fff; }
+
+html[data-theme="jasmine"] .count-pill { background: #efede8; color: #3d3a35; border-radius: 999px; font-weight: 600; }
+html[data-theme="jasmine"] .hint code { background: #f1efea; color: #4a463f; border-radius: 6px; }
+html[data-theme="jasmine"] .ref-section,
+html[data-theme="jasmine"] .en-collapse,
+html[data-theme="jasmine"] .drawer-actions,
+html[data-theme="jasmine"] .work-editor-host { border-top: 1px solid var(--line); }
+html[data-theme="jasmine"] .field-group { background: transparent; border: 0; padding: 0; }
+html[data-theme="jasmine"] .field-group-tag { background: #f1efea; color: var(--muted); border-radius: 999px; }
+html[data-theme="jasmine"] .settings-anchors button { border-radius: 999px; background: #fff; border: 1px solid var(--line); }
+
+html[data-theme="jasmine"] .size-chip { border-radius: 999px; background: #f4f2ee; border-color: transparent; color: #3d3a35; }
+html[data-theme="jasmine"] .size-chip:not(.is-active):hover { background: #ece9e3; }
+html[data-theme="jasmine"] .size-chip.is-active { background: #17161a; border-color: #17161a; color: #fff; box-shadow: 0 6px 18px rgba(23, 22, 26, .20); }
+html[data-theme="jasmine"] .switch-track { background: #ddd9d2; }
+html[data-theme="jasmine"] .switch-input:checked + .switch-track { background: #17161a; }
+html[data-theme="jasmine"] .generate-block { background: #f8f6f2; border: 1px solid var(--line); border-radius: 16px; }
+html[data-theme="jasmine"] .generate-block .btn-primary { border-radius: 999px; }
+html[data-theme="jasmine"] .ref-item { border-radius: 14px; }
+html[data-theme="jasmine"] .ref-upload { border-radius: 999px; }
+html[data-theme="jasmine"] .ref-upload-menu { border-radius: 16px; background: #fff; border: 1px solid var(--line); box-shadow: 0 22px 50px rgba(23, 22, 26, .16); }
+html[data-theme="jasmine"] .ref-group-head { font-size: 12px; color: #4a463f; font-weight: 600; }
+html[data-theme="jasmine"] .result-thumb-item { border-radius: 12px; }
+html[data-theme="jasmine"] .result-thumb-item.is-selected { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #17161a; }
+html[data-theme="jasmine"] .result-thumb-check { background: #17161a; border-radius: 999px; }
+html[data-theme="jasmine"] .results-bar { border-radius: 12px; background: #f8f6f2; border-color: var(--line); }
+html[data-theme="jasmine"] .status { border-radius: 12px; }
+html[data-theme="jasmine"] .theme-picker .theme-option { border-radius: 16px; }
+html[data-theme="jasmine"] .theme-dot-jasmine { background: linear-gradient(135deg, #ffffff 0 46%, #17161a 54% 100%); }
+@media (max-width: 640px) {
+  html[data-theme="jasmine"] .card, html[data-theme="jasmine"] .results-card { border-radius: 18px; }
+}
+
+/* ---- 参考图：总开关 / 角色组开关 / 常显删除按钮 ---- */
+.ref-master-toggle { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; font-size: 11px; color: var(--muted); cursor: pointer; user-select: none; }
+.ref-master-label { font-size: 11px; white-space: nowrap; }
+.ref-group-headrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ref-group-headrow .ref-group-head { flex: 1 1 auto; min-width: 0; }
+.ref-group-switch { flex: 0 0 auto; display: inline-flex; align-items: center; cursor: pointer; }
+.ref-group-switch .switch-track { width: 28px; height: 16px; }
+.ref-group-switch .switch-track::after { top: 2px; left: 2px; width: 12px; height: 12px; }
+.ref-group-switch .switch-input:checked + .switch-track::after { transform: translateX(12px); }
+.ref-group-switch .switch-input:indeterminate + .switch-track { background: #9a948b; }
+
+.ref-item .ref-remove,
+.ref-strip .ref-item .ref-remove,
+.ref-group-strip .ref-item .ref-remove {
+  opacity: 1;
+  transform: none;
+  width: auto;
+  min-width: 42px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  background: rgba(23, 22, 26, .72);
+}
+.ref-item .ref-remove:hover { background: rgba(177, 58, 48, .92); }
+
+.ref-section.is-master-off .ref-group-strip { opacity: .45; filter: grayscale(.25); transition: opacity .18s ease; }
+
+@media (max-width: 640px) {
+  .ref-master-label { display: none; }
+  .ref-owner { display: none; }
+}
+</style>
 </head>
 <body>
 
@@ -4271,6 +4439,11 @@ html[data-theme="ovo"] .result-thumb-item:focus-visible {
               <div class="ref-head">
                 <h3>参考图 <span id="refCount" class="count-pill">0</span></h3>
                 <span class="ref-owner">仅属于当前用户</span>
+                <label class="ref-master-toggle" title="总开关：关闭后本次生成不会发送任何参考图">
+                  <input id="refsMasterToggle" class="switch-input" type="checkbox" role="switch" aria-label="启用参考图">
+                  <span class="switch-track" aria-hidden="true"></span>
+                  <span class="ref-master-label">启用</span>
+                </label>
                 <button id="dropzone" class="btn btn-ghost btn-sm ref-upload" type="button" aria-haspopup="menu" aria-expanded="false">＋ 上传</button>
                 <div id="refUploadMenu" class="ref-upload-menu" role="menu" aria-label="选择参考图角色" hidden>
                   <div class="ref-upload-menu-title">上传到哪个角色？</div>
@@ -4460,14 +4633,19 @@ html[data-theme="ovo"] .result-thumb-item:focus-visible {
                         <button type="button" class="theme-option" data-theme-choice="auto" role="radio" aria-checked="false">
               <span class="theme-dot theme-dot-auto" aria-hidden="true"></span>
               <span class="theme-name">跟随系统</span>
-              <span class="theme-desc" id="themeAutoDesc">深色用暖灰，浅色用蔷薇</span>
+              <span class="theme-desc" id="themeAutoDesc">深色用暗色，浅色用茉莉</span>
             </button>
-                        <button type="button" class="theme-option" data-theme-choice="plain" role="radio" aria-checked="false">
+                        <button type="button" class="theme-option" data-theme-choice="jasmine" role="radio" aria-checked="false">
+              <span class="theme-dot theme-dot-jasmine" aria-hidden="true"></span>
+              <span class="theme-name">茉莉</span>
+              <span class="theme-desc">纸白墨黑，衬线标题</span>
+            </button>
+            <button type="button" class="theme-option" data-theme-choice="plain" role="radio" aria-checked="false">
               <span class="theme-dot theme-dot-plain" aria-hidden="true"></span>
               <span class="theme-name">暖灰</span>
               <span class="theme-desc">中性克制，白纸质感</span>
             </button>
-            <button type="button" class="theme-option" data-theme-choice="ovo" role="radio" aria-checked="true">
+            <button type="button" class="theme-option" data-theme-choice="ovo" role="radio" aria-checked="false">
               <span class="theme-dot theme-dot-ovo" aria-hidden="true"></span>
               <span class="theme-name">蔷薇</span>
               <span class="theme-desc">粉色波点，衬线标题</span>
@@ -6387,6 +6565,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
 
   function getOrderedEnabledRefs(refs) {
+    if (!isRefsMasterEnabled()) return [];
     return (refs || [])
       .filter((ref) => isReferenceEnabled(ref))
       .slice()
@@ -7097,9 +7276,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
   }
 
+  const REF_MASTER_KEY = 'ovoGptImageRefsEnabled';
+
   function isReferenceEnabled(meta) {
     // 旧数据没有 enabled 字段，按默认启用处理，无需数据库迁移。
     return meta?.enabled !== false;
+  }
+
+  // 总开关：关闭后本次生成不使用任何参考图（单张的勾选状态保持不变）。
+  function isRefsMasterEnabled() {
+    try { return localStorage.getItem(REF_MASTER_KEY) !== '0'; } catch (e) { return true; }
+  }
+
+  function setRefsMasterEnabled(on) {
+    try { localStorage.setItem(REF_MASTER_KEY, on ? '1' : '0'); } catch (e) {}
   }
 
   function referenceGroups() {
@@ -7160,7 +7350,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     remove.className = 'ref-remove';
     remove.dataset.deleteRef = meta.id;
     remove.setAttribute('aria-label', `删除参考图 ${index + 1}`);
-    remove.textContent = '×';
+    remove.textContent = '删除';
     item.appendChild(remove);
 
     fillReferenceThumb(meta, img, skeleton);
@@ -7206,13 +7396,36 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       }
       head.addEventListener('click', () => toggleRefGroup(group.role, wrap, head));
 
+      // 角色组开关：一次启用/停用该角色下的全部参考图
+      const roleSwitch = document.createElement('label');
+      roleSwitch.className = 'ref-group-switch';
+      roleSwitch.title = '启用或停用该角色下的全部参考图';
+      const roleToggle = document.createElement('input');
+      roleToggle.type = 'checkbox';
+      roleToggle.className = 'switch-input';
+      roleToggle.setAttribute('role', 'switch');
+      roleToggle.setAttribute('aria-label', `启用 ${REFERENCE_ROLE_LABELS[group.role]} 参考图`);
+      roleToggle.dataset.toggleRoleGroup = group.role;
+      const onCount = group.entries.filter((entry) => entry.meta.enabled !== false).length;
+      roleToggle.checked = onCount === group.entries.length;
+      roleToggle.indeterminate = onCount > 0 && onCount < group.entries.length;
+      roleToggle.addEventListener('change', () => toggleRoleGroup(group.role, roleToggle.checked));
+      const roleTrack = document.createElement('span');
+      roleTrack.className = 'switch-track';
+      roleTrack.setAttribute('aria-hidden', 'true');
+      roleSwitch.append(roleToggle, roleTrack);
+
+      const headRow = document.createElement('div');
+      headRow.className = 'ref-group-headrow';
+      headRow.append(head, roleSwitch);
+
       const strip = document.createElement('div');
       strip.className = 'ref-group-strip';
       for (const entry of group.entries) {
         strip.appendChild(buildReferenceItem(entry.meta, entry.index));
       }
 
-      wrap.append(head, strip);
+      wrap.append(headRow, strip);
       el.refGrid.appendChild(wrap);
     }
   }
@@ -7332,6 +7545,22 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     } catch (error) {
       reportError(error, '删除参考图失败');
     }
+  }
+
+  async function toggleRoleGroup(role, enabled) {
+    const targets = state.refs.filter((item) => normalizeReferenceRole(item.role) === role && (isReferenceEnabled(item) !== !!enabled));
+    if (!targets.length) { renderReferences(); return; }
+    try {
+      for (const item of targets) {
+        const next = { ...item, enabled: !!enabled };
+        await dbPut('refsMeta', next);
+        const index = state.refs.findIndex((r) => r.id === item.id);
+        if (index >= 0) state.refs[index] = next;
+      }
+    } catch (error) {
+      reportError(error, '更新参考图启用状态失败');
+    }
+    renderReferences();
   }
 
   async function toggleReference(refId, enabled) {
@@ -11741,6 +11970,17 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     syncPresetPanel(selectedMergedPreset());
     bindSizeChipEvents();
     bindStaticEvents();
+    const refsMasterToggle = document.getElementById('refsMasterToggle');
+    if (refsMasterToggle) {
+      refsMasterToggle.checked = isRefsMasterEnabled();
+      const refSection = document.getElementById('refSection');
+      if (refSection) refSection.classList.toggle('is-master-off', !refsMasterToggle.checked);
+      refsMasterToggle.addEventListener('change', () => {
+        setRefsMasterEnabled(refsMasterToggle.checked);
+        if (refSection) refSection.classList.toggle('is-master-off', !refsMasterToggle.checked);
+        renderReferences();
+      });
+    }
     renderRequestLog();
     refreshStorageEstimate();
     try {
@@ -11782,8 +12022,8 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   /* 主题切换：三种模式 ovo / plain / auto，选择记在 localStorage('ois.theme') */
   (function () {
     var KEY = 'ois.theme';
-    var COLORS = { ovo: '#fbf3f5', plain: '#f6f5f3', dark: '#1b1714' };
-    var MODES = { ovo: 1, plain: 1, dark: 1, auto: 1 };
+    var COLORS = { ovo: '#fbf3f5', jasmine: '#f4f2ee', plain: '#f6f5f3', dark: '#1b1714' };
+    var MODES = { ovo: 1, jasmine: 1, plain: 1, dark: 1, auto: 1 };
     var root = document.documentElement;
     var meta = document.querySelector('meta[name="theme-color"]');
     var options = Array.prototype.slice.call(document.querySelectorAll('[data-theme-choice]'));
@@ -11794,17 +12034,22 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     try { mq = window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) {}
 
     function readMode() {
-      try { return localStorage.getItem(KEY) || 'ovo'; } catch (e) { return 'ovo'; }
+      var saved = 'jasmine';
+      try { saved = localStorage.getItem(KEY) || 'jasmine'; } catch (e) { return saved; }
+      try {
+        if (saved === 'ovo' && localStorage.getItem('ois.theme.migrated') !== '1') saved = 'jasmine';
+      } catch (e) {}
+      return saved;
     }
     function systemDark() { return !!(mq && mq.matches); }
     function resolve(mode) {
-      if (mode === 'auto') return systemDark() ? 'dark' : 'ovo';
-      return mode === 'plain' ? 'plain' : (mode === 'dark' ? 'dark' : 'ovo');
+      if (mode === 'auto') return systemDark() ? 'dark' : 'jasmine';
+      return mode === 'plain' ? 'plain' : (mode === 'dark' ? 'dark' : (mode === 'jasmine' ? 'jasmine' : 'ovo'));
     }
 
     function paint(mode) {
       var effective = resolve(mode);
-      if (effective === 'ovo' || effective === 'dark') root.setAttribute('data-theme', effective);
+      if (effective !== 'plain') root.setAttribute('data-theme', effective);
       else root.removeAttribute('data-theme');
       root.setAttribute('data-theme-mode', mode);
       if (meta) meta.setAttribute('content', COLORS[effective]);
@@ -11814,15 +12059,15 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
         btn.setAttribute('aria-checked', on ? 'true' : 'false');
       });
       if (autoDesc) {
-        var names = { ovo: '蔷薇', plain: '暖灰', dark: '暗色' };
+        var names = { ovo: '蔷薇', jasmine: '茉莉', plain: '暖灰', dark: '暗色' };
         autoDesc.textContent = '当前按系统：' + (names[effective] || '蔷薇');
       }
       window.dispatchEvent(new CustomEvent('themechange', { detail: { mode: mode, effective: effective } }));
     }
 
     function apply(mode) {
-      var next = MODES[mode] ? mode : 'ovo';
-      try { localStorage.setItem(KEY, next); } catch (e) {}
+      var next = MODES[mode] ? mode : 'jasmine';
+      try { localStorage.setItem(KEY, next); localStorage.setItem('ois.theme.migrated', '1'); } catch (e) {}
       paint(next);
     }
 

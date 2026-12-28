@@ -5547,13 +5547,14 @@ footer a, .app-footer a { color: var(--muted); }
 
 /* ---------- responsive: <=900 (single column app) ---------- */
 @media (max-width: 900px) {
+  html, body { height: 100%; height: 100dvh; }
   .topbar { padding: 0; }
   .topbar-inner { display: flex; align-items: center; justify-content: center; height: 54px; min-height: 54px; padding: 0 14px; gap: 0; }
   .topbar-inner > .brand, .topbar-inner > .user-controls { display: none !important; }
   .topbar-inner > .user-drawer-btn { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: inline-flex; width: 36px; height: 36px; }
   .topbar-inner > .tab-nav { position: static; justify-self: auto; margin: 0 auto; padding: 3px; }
   .tab-btn { padding: 6px 17px; font-size: 12.5px; min-height: 30px; }
-  #tab-create { height: auto; max-width: none; padding: 16px 16px 22px; gap: 12px; overflow: visible; display: block; }
+  #tab-create { height: 100%; max-width: none; padding: 16px 16px 22px; gap: 12px; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; display: block; }
   #tab-create .create-grid { display: flex; flex-direction: column; height: auto; gap: 14px; max-width: none; }
   #tab-create .create-column { height: auto; overflow: visible; padding: 0; }
   #tab-create .create-side { height: auto; overflow: visible; }
@@ -5570,7 +5571,7 @@ footer a, .app-footer a { color: var(--muted); }
   .main-preview-image { max-width: calc(100% - 24px); max-height: calc(100% - 24px); }
   .result-thumb-item { width: 54px; height: 54px; }
   .ref-item { width: 76px; height: 76px; }
-  #tab-works, #tab-settings { padding: 16px 16px 22px; height: auto; max-width: none; display: block; }
+  #tab-works, #tab-settings { padding: 16px 16px 22px; height: 100%; max-width: none; display: block; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
   .works-panel, .settings-card, .results-card { border-radius: 16px; }
   .works-head { padding: 14px 18px 10px; flex-wrap: wrap; gap: 10px; }
   .works-actions .btn-sm, .select-all { min-height: 30px; height: 30px; font-size: 11px; }
